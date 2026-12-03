@@ -1,44 +1,46 @@
-import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
-import '@/global.css';
-import { Tabs } from "expo-router";
-import Ionicons from "@expo/vector-icons/Ionicons";
+/* ===== app/_layout.jsx  —  menu do rodapé ===== */
+import { Tabs } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { COR } from '@/constants/cardapio';
 
-export default function App() {
+const icone = (ativo, inativo) =>
+  function Icone({ color, focused }) {
+    return <Ionicons name={focused ? ativo : inativo} size={24} color={color} />;
+  };
+
+export default function TabLayout() {
   return (
-    <GluestackUIProvider mode="dark">
-      <Tabs initialRouteName="Pagina1" screenOptions={{ headerShown: false }}>
-        <Tabs.Screen
-          name="Pagina1"
-          options={{
-            title: "Home",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="home-outline" size={size} color={color} />
-            ),
-          }}
-        />
+    <Tabs
+      initialRouteName="Pagina1"
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: COR.primaria,
+        tabBarInactiveTintColor: COR.textoSuave,
+        tabBarStyle: {
+          backgroundColor: COR.superficie,
+          borderTopColor: COR.borda,
+          height: 66,
+          paddingTop: 6,
+          paddingBottom: 8,
+        },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
+      }}
+    >
+      {/* o index só redireciona para o cardápio, não aparece no menu */}
+      <Tabs.Screen name="index" options={{ href: null }} />
 
-        <Tabs.Screen
-          name="Pagina2"
-          options={{
-            title: "Gostei",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="heart-outline" size={size} color={color} />
-            ),
-          }}
-        />
-
-        <Tabs.Screen
-          name="Pagina3"
-          options={{
-            title: "Perfil",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="person-outline" size={size} color={color} />
-            ),
-          }}
-        />
-
-        <Tabs.Screen name="index" options={{ href: null }} />
-      </Tabs>
-    </GluestackUIProvider>
+      <Tabs.Screen
+        name="Pagina1"
+        options={{ title: 'Cardápio', tabBarIcon: icone('restaurant', 'restaurant-outline') }}
+      />
+      <Tabs.Screen
+        name="Pagina2"
+        options={{ title: 'Ofertas', tabBarIcon: icone('pricetags', 'pricetags-outline') }}
+      />
+      <Tabs.Screen
+        name="perfil"
+        options={{ title: 'Perfil', tabBarIcon: icone('person', 'person-outline') }}
+      />
+    </Tabs>
   );
 }

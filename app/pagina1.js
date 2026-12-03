@@ -1,152 +1,94 @@
+/* ===== app/Pagina1.js  —  Cardápio (menu principal) ===== */
 import {
   Alert,
   StyleSheet,
   Text,
   View,
-  Image,
   ScrollView,
   TextInput,
   TouchableOpacity,
-  ActivityIndicator
+  ActivityIndicator,
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  StatusBar,
 } from 'react-native';
 
 import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
 import '@/global.css';
-import { Button, ButtonText } from '../components/ui/button';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+
+import Foto from '@/components/Foto';
+import { COR, CATEGORIAS, CARDAPIO, semAcento, carregarFotos, brl } from '@/constants/cardapio';
+
+function CardPrato({ item, imagem, esperando, onPress }) {
+  return (
+    <TouchableOpacity activeOpacity={0.85} style={styles.card} onPress={() => onPress(item)}>
+      <View>
+        <Foto item={item} url={imagem} esperando={esperando} style={styles.cardFoto} />
+        <View style={styles.cardTag}>
+          <Text style={styles.cardTagTexto}>{item.tipo}</Text>
+        </View>
+      </View>
+
+      <View style={styles.cardCorpo}>
+        <Text style={styles.cardNome} numberOfLines={1}>{item.nome}</Text>
+        <Text style={styles.cardDesc} numberOfLines={2}>{item.desc}</Text>
+
+        <View style={styles.cardRodape}>
+          <Text style={styles.cardPreco}>{brl(item.preco)}</Text>
+          <View style={styles.cardMais}>
+            <Text style={styles.cardMaisTexto}>+</Text>
+          </View>
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+}
 
 export default function Pagina1() {
-  const URL_BASE = 'https://www.themealdb.com/api/json/v1/1';
+  const [imagens, setImagens] = useState({});
+  const [carregandoFotos, setCarregandoFotos] = useState(true);
 
-  const [data, setData] = useState([]);
-  const [carregando, setCarregando] = useState(false);
-  const [produtoSelecionado, setProdutoSelecionado] = useState(null);
-
-  // Estados da barra de pesquisa e da página de opções
   const [termoPesquisa, setTermoPesquisa] = useState('');
-  const [telaPesquisaAberta, setTelaPesquisaAberta] = useState(false);
-  const [opcoesPesquisa, setOpcoesPesquisa] = useState([]);
+  const [categoria, setCategoria] = useState('todos');
+  const [produtoSelecionado, setProdutoSelecionado] = useState(null);
 
   const [nome, setNome] = useState('');
   const [endereco, setEndereco] = useState('');
   const [telefone, setTelefone] = useState('');
-  const [quantidade, setQuantidade] = useState('1');
+  const [quantidade, setQuantidade] = useState(1);
 
-  const comidasBrasileiras = [
-    { nome: 'Feijoada', busca: 'Feijoada', preco: 35, tipo: 'comida', emoji: '🍲' },
-    { nome: 'Brigadeiro', busca: 'Brigadeiro', preco: 5, tipo: 'comida', emoji: '🍫' },
-    { nome: 'Moqueca', busca: 'Moqueca', preco: 42, tipo: 'comida', emoji: '🐟' },
-    { nome: 'Pão de queijo', busca: 'Pao de queijo', preco: 8, tipo: 'comida', emoji: '🧀' },
-    { nome: 'Coxinha', busca: 'Coxinha', preco: 7, tipo: 'comida', emoji: '🥟' },
-    { nome: 'Pudim', busca: 'Pudim', preco: 10, tipo: 'comida', emoji: '🍮' },
-    { nome: 'Farofa', busca: 'Farofa', preco: 12, tipo: 'comida', emoji: '🍛' },
-    { nome: 'Escondidinho', busca: 'Escondidinho', preco: 28, tipo: 'comida', emoji: '🥘' },
-    { nome: 'Acarajé', busca: 'Acaraje', preco: 18, tipo: 'comida', emoji: '🫘' },
-    { nome: 'Pastel', busca: 'Pastel', preco: 9, tipo: 'comida', emoji: '🥟' },
-    { nome: 'Caipirinha', busca: 'Caipirinha', preco: 18, tipo: 'bebida', emoji: '🍹' },
-    { nome: 'Água de coco', busca: 'Coconut water', preco: 8, tipo: 'bebida', emoji: '🥥' },
-    { nome: 'Guaraná', busca: 'Guarana', preco: 7, tipo: 'bebida', emoji: '🥤' },
-    { nome: 'Caldo de cana', busca: 'Sugarcane juice', preco: 9, tipo: 'bebida', emoji: '🧃' },
-    { nome: 'Café brasileiro', busca: 'Brazilian coffee', preco: 5, tipo: 'bebida', emoji: '☕' },
-    { nome: 'Suco de maracujá', busca: 'Passion fruit juice', preco: 10, tipo: 'bebida', emoji: '🥭' },
-    { nome: 'Vitamina de banana', busca: 'Banana smoothie', preco: 10, tipo: 'bebida', emoji: '🍌' },
-    { nome: 'Limonada', busca: 'Lemonade', preco: 8, tipo: 'bebida', emoji: '🍋' },
-  ];
+  useEffect(() => {
+    let ativo = true;
+    carregarFotos()
+      .then((m) => ativo && setImagens(m))
+      .finally(() => ativo && setCarregandoFotos(false));
+    return () => {
+      ativo = false;
+    };
+  }, []);
 
-  const buscarItensComImagens = async () => {
-    const resultados = await Promise.all(
-      comidasBrasileiras.map(async (comida) => {
-        try {
-          const response = await fetch(
-            URL_BASE + '/search.php?s=' + encodeURIComponent(comida.busca)
-          );
-          const result = await response.json();
-
-          if (result.meals && result.meals.length > 0) {
-            return {
-              ...comida,
-              imagem: result.meals[0].strMealThumb
-            };
-          }
-
-          return {
-            ...comida,
-            imagem: null
-          };
-        } catch (error) {
-          return {
-            ...comida,
-            imagem: null
-          };
-        }
-      })
-    );
-    return resultados;
-  };
-
-  const getData = async () => {
-    try {
-      setCarregando(true);
-      const resultados = await buscarItensComImagens();
-      setData(resultados);
-    } catch (error) {
-      Alert.alert('Cardápio', 'Erro ao carregar os produtos.');
-    } finally {
-      setCarregando(false);
-    }
-  };
-
-  // Abre a página de opções filtradas pela barra de pesquisa
-  const irParaOpcoesPesquisa = async (textoBusca = termoPesquisa) => {
-    const consulta = textoBusca.trim().toLowerCase();
-    let baseLista = data;
-
-    if (baseLista.length === 0) {
-      setCarregando(true);
-      try {
-        baseLista = await buscarItensComImagens();
-        setData(baseLista);
-      } catch (error) {
-        baseLista = comidasBrasileiras.map((item) => ({ ...item, imagem: null }));
-      } finally {
-        setCarregando(false);
-      }
-    }
-
-    const filtrados = consulta
-      ? baseLista.filter(
-          (item) =>
-            item.nome.toLowerCase().includes(consulta) ||
-            item.tipo.toLowerCase().includes(consulta)
-        )
-      : baseLista;
-
-    setOpcoesPesquisa(filtrados);
-    setProdutoSelecionado(null);
-    setTelaPesquisaAberta(true);
-  };
-
-  const voltarDaPesquisa = () => {
-    setTelaPesquisaAberta(false);
-  };
-
-  const limpar = () => {
-    setData([]);
-    setProdutoSelecionado(null);
-    setTermoPesquisa('');
-    setOpcoesPesquisa([]);
-    setTelaPesquisaAberta(false);
-  };
+  const itensFiltrados = useMemo(() => {
+    const q = semAcento(termoPesquisa.trim());
+    return CARDAPIO.filter((item) => {
+      const okCategoria = categoria === 'todos' || item.tipo === categoria;
+      const okBusca =
+        !q ||
+        semAcento(item.nome).includes(q) ||
+        semAcento(item.desc).includes(q) ||
+        semAcento(item.tipo).includes(q);
+      return okCategoria && okBusca;
+    });
+  }, [termoPesquisa, categoria]);
 
   const abrirPedido = (produto) => {
-    setTelaPesquisaAberta(false);
     setProdutoSelecionado(produto);
-    setQuantidade('1');
+    setQuantidade(1);
   };
 
-  const voltar = () => {
-    setProdutoSelecionado(null);
-  };
+  const mudarQuantidade = (delta) =>
+    setQuantidade((q) => Math.min(99, Math.max(1, q + delta)));
 
   const confirmarPedido = () => {
     if (!nome.trim() || !endereco.trim() || !telefone.trim()) {
@@ -154,583 +96,466 @@ export default function Pagina1() {
       return;
     }
 
-    const qtd = Number(quantidade);
-
-    if (!Number.isInteger(qtd) || qtd < 1 || qtd > 99) {
-      Alert.alert('Atenção', 'Digite uma quantidade entre 1 e 99.');
-      return;
-    }
-
-    const total = produtoSelecionado.preco * qtd;
+    const total = produtoSelecionado.preco * quantidade;
 
     Alert.alert(
-      'Pedido confirmado!',
-      'Nome: ' + nome +
-      '\nProduto: ' + produtoSelecionado.nome +
-      '\nQuantidade: ' + qtd +
-      '\nTotal: R$ ' + total.toFixed(2) +
-      '\nEndereço: ' + endereco +
-      '\nTelefone: ' + telefone,
+      'Pedido confirmado! 🎉',
+      `Nome: ${nome}\nProduto: ${produtoSelecionado.nome}\nQuantidade: ${quantidade}\nTotal: ${brl(total)}\nEndereço: ${endereco}\nTelefone: ${telefone}`,
       [
         {
           text: 'OK',
           onPress: () => {
             setProdutoSelecionado(null);
-            setTelaPesquisaAberta(false);
-            setTermoPesquisa('');
             setNome('');
             setEndereco('');
             setTelefone('');
-            setQuantidade('1');
-          }
-        }
+            setQuantidade(1);
+          },
+        },
       ]
     );
   };
 
-  return (
-    <GluestackUIProvider mode="light">
-      <View style={styles.container}>
-        {produtoSelecionado ? (
-          <ScrollView contentContainerStyle={styles.paginaPedido}>
-            <TouchableOpacity style={styles.voltar} onPress={voltar}>
-              <Text style={styles.textoVoltar}>← Voltar ao cardápio</Text>
+  /* ------------------------- TELA DE PEDIDO ------------------------- */
+  const telaPedido = produtoSelecionado && (
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScrollView contentContainerStyle={styles.paginaPedido} keyboardShouldPersistTaps="handled">
+        <TouchableOpacity style={styles.voltar} onPress={() => setProdutoSelecionado(null)}>
+          <Text style={styles.textoVoltar}>← Voltar ao cardápio</Text>
+        </TouchableOpacity>
+
+        <View style={styles.heroPedido}>
+          <Foto
+            item={produtoSelecionado}
+            url={imagens[produtoSelecionado.id]}
+            esperando={carregandoFotos}
+            style={styles.heroFoto}
+            emojiSize={80}
+          />
+          <View style={styles.heroInfo}>
+            <Text style={styles.cardTagTextoInline}>{produtoSelecionado.tipo}</Text>
+            <Text style={styles.nomePedido}>{produtoSelecionado.nome}</Text>
+            <Text style={styles.descPedido}>{produtoSelecionado.desc}</Text>
+            <Text style={styles.precoPedido}>{brl(produtoSelecionado.preco)}</Text>
+          </View>
+        </View>
+
+        <View style={styles.formulario}>
+          <Text style={styles.tituloFormulario}>Informações de entrega</Text>
+
+          <Text style={styles.label}>Nome completo</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Digite seu nome"
+            placeholderTextColor={COR.textoSuave}
+            value={nome}
+            onChangeText={setNome}
+          />
+
+          <Text style={styles.label}>Endereço</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Rua, número e bairro"
+            placeholderTextColor={COR.textoSuave}
+            value={endereco}
+            onChangeText={setEndereco}
+          />
+
+          <Text style={styles.label}>Telefone</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="(00) 00000-0000"
+            placeholderTextColor={COR.textoSuave}
+            keyboardType="phone-pad"
+            value={telefone}
+            onChangeText={setTelefone}
+          />
+
+          <Text style={styles.label}>Quantidade</Text>
+          <View style={styles.stepper}>
+            <TouchableOpacity style={styles.stepperBotao} onPress={() => mudarQuantidade(-1)}>
+              <Text style={styles.stepperSimbolo}>−</Text>
             </TouchableOpacity>
-
-            <Text style={styles.tituloPedido}>Fazer pedido</Text>
-
-            <View style={styles.cardPedido}>
-              {produtoSelecionado.imagem ? (
-                <Image
-                  source={{ uri: produtoSelecionado.imagem }}
-                  style={styles.imagemPedido}
-                />
-              ) : (
-                <Text style={styles.emojiGrande}>
-                  {produtoSelecionado.emoji}
-                </Text>
-              )}
-
-              <Text style={styles.nomePedido}>{produtoSelecionado.nome}</Text>
-
-              <Text style={styles.precoPedido}>
-                R$ {produtoSelecionado.preco.toFixed(2)}
-              </Text>
-            </View>
-
-            <View style={styles.formulario}>
-              <Text style={styles.tituloFormulario}>Dados para entrega</Text>
-
-              <Text style={styles.label}>Nome completo</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Digite seu nome"
-                placeholderTextColor="#888"
-                value={nome}
-                onChangeText={setNome}
-              />
-
-              <Text style={styles.label}>Endereço</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Rua, número e bairro"
-                placeholderTextColor="#888"
-                value={endereco}
-                onChangeText={setEndereco}
-              />
-
-              <Text style={styles.label}>Telefone</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="(00) 00000-0000"
-                placeholderTextColor="#888"
-                keyboardType="phone-pad"
-                value={telefone}
-                onChangeText={setTelefone}
-              />
-
-              <Text style={styles.label}>Quantidade</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Digite a quantidade"
-                placeholderTextColor="#888"
-                keyboardType="number-pad"
-                value={quantidade}
-                onChangeText={setQuantidade}
-              />
-
-              <View style={styles.totalBox}>
-                <Text style={styles.textoTotal}>Total:</Text>
-                <Text style={styles.valorTotal}>
-                  R$ {(produtoSelecionado.preco * (Number(quantidade) || 0)).toFixed(2)}
-                </Text>
-              </View>
-
-              <TouchableOpacity
-                style={styles.botaoConfirmar}
-                onPress={confirmarPedido}
-              >
-                <Text style={styles.textoConfirmar}>Confirmar pedido</Text>
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
-        ) : telaPesquisaAberta ? (
-          /* PÁGINA DE OPÇÕES DA PESQUISA */
-          <ScrollView contentContainerStyle={styles.paginaOpcoes}>
-            <TouchableOpacity style={styles.voltar} onPress={voltarDaPesquisa}>
-              <Text style={styles.textoVoltar}>← Voltar ao cardápio principal</Text>
+            <Text style={styles.stepperValor}>{quantidade}</Text>
+            <TouchableOpacity style={styles.stepperBotao} onPress={() => mudarQuantidade(1)}>
+              <Text style={styles.stepperSimbolo}>+</Text>
             </TouchableOpacity>
+          </View>
 
-            <Text style={styles.tituloOpcoes}>Opções encontradas</Text>
+          <View style={styles.totalBox}>
+            <Text style={styles.textoTotal}>Total a pagar</Text>
+            <Text style={styles.valorTotal}>{brl(produtoSelecionado.preco * quantidade)}</Text>
+          </View>
 
-            <Text style={styles.subtituloOpcoes}>
-              {termoPesquisa.trim()
-                ? `Filtro: "${termoPesquisa.trim()}" (${opcoesPesquisa.length} ${
-                    opcoesPesquisa.length === 1 ? 'opção' : 'opções'
-                  })`
-                : `Todas as opções (${opcoesPesquisa.length})`}
-            </Text>
+          <TouchableOpacity style={styles.botaoConfirmar} onPress={confirmarPedido} activeOpacity={0.85}>
+            <Text style={styles.textoConfirmar}>Confirmar pedido 🚀</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
 
-            <View style={styles.barraPesquisaBox}>
-              <TextInput
-                style={styles.inputPesquisa}
-                placeholder="Refinar busca (ex: bebida, café, pastel)..."
-                placeholderTextColor="#777"
-                value={termoPesquisa}
-                onChangeText={setTermoPesquisa}
-                returnKeyType="search"
-                onSubmitEditing={() => irParaOpcoesPesquisa(termoPesquisa)}
-              />
-              <TouchableOpacity
-                style={styles.botaoPesquisar}
-                onPress={() => irParaOpcoesPesquisa(termoPesquisa)}
-              >
-                <Text style={styles.textoBotaoPesquisar}>Buscar</Text>
-              </TouchableOpacity>
-            </View>
+  /* ------------------------- TELA PRINCIPAL ------------------------- */
+  const cabecalho = (
+    <View>
+      <View style={styles.header}>
+        <View style={styles.badgeTopo}>
+          <View style={styles.badgePonto} />
+          <Text style={styles.textoBadgeTopo}>Sabor autêntico</Text>
+        </View>
+        <Text style={styles.titulo}>
+          Sabores do <Text style={{ color: COR.primaria }}>Brasil</Text> 🇧🇷
+        </Text>
+        <Text style={styles.subtitulo}>
+          {CARDAPIO.length} receitas da culinária brasileira, do Oiapoque ao Chuí
+        </Text>
+      </View>
 
-            {carregando ? (
-              <View style={styles.mensagem}>
-                <ActivityIndicator size="large" color="#FFFFFF" />
-                <Text style={styles.textoMensagem}>Buscando opções...</Text>
-              </View>
-            ) : opcoesPesquisa.length > 0 ? (
-              <View style={styles.grade}>
-                {opcoesPesquisa.map((element, index) => (
-                  <TouchableOpacity
-                    key={element.nome + index}
-                    style={styles.card}
-                    onPress={() => abrirPedido(element)}
-                  >
-                    {element.imagem ? (
-                      <Image
-                        source={{ uri: element.imagem }}
-                        style={styles.imagem}
-                      />
-                    ) : (
-                      <View style={styles.imagemAlternativa}>
-                        <Text style={styles.emoji}>{element.emoji}</Text>
-                      </View>
-                    )}
-
-                    <Text style={styles.nome}>{element.nome}</Text>
-
-                    <Text style={styles.tipoBadge}>
-                      {element.tipo === 'bebida' ? '🥤 Bebida' : '🍽️ Comida'}
-                    </Text>
-
-                    <Text style={styles.preco}>
-                      R$ {element.preco.toFixed(2)}
-                    </Text>
-
-                    <Text style={styles.clicar}>Toque para pedir</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            ) : (
-              <View style={styles.mensagem}>
-                <Text style={styles.emojiGrande}>🔍</Text>
-                <Text style={styles.textoMensagem}>Nenhuma opção encontrada</Text>
-                <Text style={styles.textoMenor}>
-                  Tente buscar por outro nome ou categoria (comida ou bebida).
-                </Text>
-                <TouchableOpacity
-                  style={styles.botaoLimparFiltro}
-                  onPress={() => {
-                    setTermoPesquisa('');
-                    irParaOpcoesPesquisa('');
-                  }}
-                >
-                  <Text style={styles.textoVoltar}>Ver todas as opções</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </ScrollView>
-        ) : (
-          /* TELA PRINCIPAL DO CARDÁPIO */
-          <>
-            <View style={styles.header}>
-              <Text style={styles.titulo}>🇧🇷 Sabores do Brasil</Text>
-              <Text style={styles.subtitulo}>Comidas e bebidas brasileiras</Text>
-              <Text style={styles.disciplina}>DDM I - 2026</Text>
-            </View>
-
-            <View style={styles.barraPesquisaContainer}>
-              <View style={styles.barraPesquisaBox}>
-                <TextInput
-                  style={styles.inputPesquisa}
-                  placeholder="Pesquisar comida ou bebida..."
-                  placeholderTextColor="#777"
-                  value={termoPesquisa}
-                  onChangeText={setTermoPesquisa}
-                  returnKeyType="search"
-                  onSubmitEditing={() => irParaOpcoesPesquisa(termoPesquisa)}
-                />
-                <TouchableOpacity
-                  style={styles.botaoPesquisar}
-                  onPress={() => irParaOpcoesPesquisa(termoPesquisa)}
-                >
-                  <Text style={styles.textoBotaoPesquisar}>Opções</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            <View style={styles.botoes}>
-              <Button
-                variant="solid"
-                size="lg"
-                onPress={getData}
-                className="bg-blue-600 rounded-xl"
-              >
-                <ButtonText className="text-white font-bold">
-                  {carregando ? 'Carregando...' : 'Buscar cardápio'}
-                </ButtonText>
-              </Button>
-
-              <Button
-                variant="outline"
-                size="lg"
-                onPress={limpar}
-                className="rounded-xl border-gray-400"
-              >
-                <ButtonText className="text-white font-bold">Limpar</ButtonText>
-              </Button>
-            </View>
-
-            <ScrollView style={styles.scroll}>
-              <View style={styles.grade}>
-                {data.map((element, index) => (
-                  <TouchableOpacity
-                    key={element.nome + index}
-                    style={styles.card}
-                    onPress={() => abrirPedido(element)}
-                  >
-                    {element.imagem ? (
-                      <Image
-                        source={{ uri: element.imagem }}
-                        style={styles.imagem}
-                      />
-                    ) : (
-                      <View style={styles.imagemAlternativa}>
-                        <Text style={styles.emoji}>{element.emoji}</Text>
-                      </View>
-                    )}
-
-                    <Text style={styles.nome}>{element.nome}</Text>
-
-                    <Text style={styles.preco}>
-                      R$ {element.preco.toFixed(2)}
-                    </Text>
-
-                    <Text style={styles.clicar}>Toque para pedir</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              {data.length === 0 && (
-                <View style={styles.mensagem}>
-                  <Text style={styles.emojiGrande}>🍛</Text>
-                  <Text style={styles.textoMensagem}>
-                    Bem-vindo ao nosso cardápio!
-                  </Text>
-                  <Text style={styles.textoMenor}>
-                    Clique em Buscar cardápio ou pesquise uma opção.
-                  </Text>
-                </View>
-              )}
-            </ScrollView>
-          </>
+      <View style={styles.buscaBox}>
+        <Text style={styles.buscaIcone}>🔍</Text>
+        <TextInput
+          style={styles.inputPesquisa}
+          placeholder="O que você quer comer hoje?"
+          placeholderTextColor={COR.textoSuave}
+          value={termoPesquisa}
+          onChangeText={setTermoPesquisa}
+          returnKeyType="search"
+        />
+        {termoPesquisa.length > 0 && (
+          <TouchableOpacity onPress={() => setTermoPesquisa('')} hitSlop={10}>
+            <Text style={styles.buscaLimpar}>✕</Text>
+          </TouchableOpacity>
         )}
       </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chips}
+      >
+        {CATEGORIAS.map((c) => {
+          const ativo = categoria === c.id;
+          return (
+            <TouchableOpacity
+              key={c.id}
+              onPress={() => setCategoria(c.id)}
+              style={[styles.chip, ativo && styles.chipAtivo]}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.chipEmoji}>{c.emoji}</Text>
+              <Text style={[styles.chipTexto, ativo && styles.chipTextoAtivo]}>{c.nome}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      <View style={styles.linhaResultado}>
+        <Text style={styles.textoResultado}>
+          {itensFiltrados.length} {itensFiltrados.length === 1 ? 'item' : 'itens'}
+        </Text>
+        {carregandoFotos && (
+          <View style={styles.carregandoFotos}>
+            <ActivityIndicator size="small" color={COR.primaria} />
+            <Text style={styles.textoCarregando}>carregando fotos…</Text>
+          </View>
+        )}
+      </View>
+    </View>
+  );
+
+  const telaCardapio = (
+    <FlatList
+      data={itensFiltrados}
+      keyExtractor={(item) => item.id}
+      numColumns={2}
+      columnWrapperStyle={styles.colunas}
+      contentContainerStyle={styles.lista}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      ListHeaderComponent={cabecalho}
+      renderItem={({ item }) => (
+        <CardPrato item={item} imagem={imagens[item.id]} esperando={carregandoFotos} onPress={abrirPedido} />
+      )}
+      ListEmptyComponent={
+        <View style={styles.vazio}>
+          <Text style={styles.emojiGrande}>🔍</Text>
+          <Text style={styles.textoMensagem}>Nenhum item encontrado</Text>
+          <Text style={styles.textoMenor}>Tente outro nome ou escolha outra categoria.</Text>
+          <TouchableOpacity
+            style={styles.botaoLimparFiltro}
+            onPress={() => {
+              setTermoPesquisa('');
+              setCategoria('todos');
+            }}
+          >
+            <Text style={styles.textoBotaoLimpar}>Ver tudo</Text>
+          </TouchableOpacity>
+        </View>
+      }
+    />
+  );
+
+  return (
+    <GluestackUIProvider mode="dark">
+      <StatusBar barStyle="light-content" />
+      <View style={styles.container}>{produtoSelecionado ? telaPedido : telaCardapio}</View>
     </GluestackUIProvider>
   );
 }
 
+/* ------------------------------------------------------------------ */
+/*  ESTILOS                                                            */
+/* ------------------------------------------------------------------ */
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#696969',
-    paddingTop: 50,
+    backgroundColor: COR.fundo,
+    paddingTop: 48,
   },
-  header: {
+
+  /* header */
+  header: { paddingHorizontal: 20, marginBottom: 18 },
+  badgeTopo: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 15,
+    alignSelf: 'flex-start',
+    backgroundColor: COR.superficie,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 20,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: COR.borda,
   },
-  titulo: {
-    fontSize: 27,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
+  badgePonto: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: COR.secundaria,
+    marginRight: 7,
   },
-  subtitulo: {
-    fontSize: 14,
-    color: '#EEEEEE',
-    marginTop: 5,
-  },
-  disciplina: {
-    fontSize: 13,
-    fontWeight: 'bold',
-    color: '#D4E5FF',
-    marginTop: 8,
-  },
-  barraPesquisaContainer: {
+  textoBadgeTopo: { color: COR.secundaria, fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
+  titulo: { fontSize: 32, fontWeight: '800', color: COR.texto, letterSpacing: -0.5 },
+  subtitulo: { fontSize: 14, color: COR.textoSuave, marginTop: 6, lineHeight: 20 },
+
+  /* busca */
+  buscaBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COR.superficie,
+    marginHorizontal: 20,
+    borderRadius: 18,
     paddingHorizontal: 16,
-    marginBottom: 15,
+    borderWidth: 1,
+    borderColor: COR.borda,
   },
-  barraPesquisaBox: {
+  buscaIcone: { fontSize: 16, marginRight: 10 },
+  inputPesquisa: { flex: 1, paddingVertical: 14, fontSize: 15, color: COR.texto },
+  buscaLimpar: { color: COR.textoSuave, fontSize: 16, paddingLeft: 8 },
+
+  /* chips */
+  chips: { paddingHorizontal: 20, paddingVertical: 16, gap: 10 },
+  chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 12,
-  },
-  inputPesquisa: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    fontSize: 14,
-    color: '#222222',
-  },
-  botaoPesquisar: {
-    backgroundColor: '#168044',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  textoBotaoPesquisar: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-  botoes: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 12,
-    marginBottom: 20,
-  },
-  scroll: {
-    flex: 1,
-  },
-  grade: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-    paddingBottom: 30,
-  },
-  card: {
-    backgroundColor: '#EEEEEE',
-    width: '44%',
-    margin: '2%',
-    borderRadius: 15,
-    padding: 10,
-    alignItems: 'center',
-    elevation: 4,
-  },
-  imagem: {
-    width: '100%',
-    height: 115,
-    borderRadius: 10,
-  },
-  imagemAlternativa: {
-    width: '100%',
-    height: 115,
-    backgroundColor: '#D0D0D0',
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emoji: {
-    fontSize: 45,
-  },
-  emojiGrande: {
-    fontSize: 55,
-    textAlign: 'center',
-  },
-  nome: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#263445',
-    textAlign: 'center',
-    marginTop: 10,
-  },
-  tipoBadge: {
-    fontSize: 11,
-    color: '#444444',
-    marginTop: 4,
-  },
-  preco: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#168044',
-    marginTop: 5,
-  },
-  clicar: {
-    color: '#555555',
-    fontSize: 11,
-    marginTop: 5,
-  },
-  mensagem: {
-    alignItems: 'center',
-    marginTop: 40,
-    paddingHorizontal: 20,
-  },
-  textoMensagem: {
-    fontSize: 17,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
-    marginTop: 10,
-    textAlign: 'center',
-  },
-  textoMenor: {
-    color: '#EEEEEE',
-    marginTop: 5,
-    textAlign: 'center',
-  },
-  botaoLimparFiltro: {
-    backgroundColor: '#444444',
+    backgroundColor: COR.superficie,
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 10,
-    marginTop: 15,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: COR.borda,
   },
-  paginaOpcoes: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  tituloOpcoes: {
-    color: '#FFFFFF',
-    fontSize: 25,
-    fontWeight: 'bold',
-    marginBottom: 4,
-  },
-  subtituloOpcoes: {
-    color: '#E0E0E0',
-    fontSize: 14,
-    marginBottom: 14,
-  },
-  paginaPedido: {
-    padding: 20,
-    paddingBottom: 40,
-  },
-  voltar: {
-    backgroundColor: '#444444',
-    padding: 12,
-    borderRadius: 10,
-    alignSelf: 'flex-start',
-    marginBottom: 20,
-  },
-  textoVoltar: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-  },
-  tituloPedido: {
-    color: '#FFFFFF',
-    fontSize: 26,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 20,
-  },
-  cardPedido: {
-    backgroundColor: '#EEEEEE',
-    borderRadius: 18,
-    padding: 15,
+  chipAtivo: { backgroundColor: COR.primaria, borderColor: COR.primaria },
+  chipEmoji: { fontSize: 14, marginRight: 6 },
+  chipTexto: { color: COR.textoSuave, fontWeight: '700', fontSize: 13 },
+  chipTextoAtivo: { color: COR.primariaTexto },
+
+  linhaResultado: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 20,
+    paddingHorizontal: 20,
+    marginBottom: 12,
   },
-  imagemPedido: {
-    width: 180,
-    height: 150,
-    borderRadius: 15,
+  textoResultado: { color: COR.textoSuave, fontSize: 13, fontWeight: '600' },
+  carregandoFotos: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  textoCarregando: { color: COR.textoSuave, fontSize: 12 },
+
+  /* lista / cards */
+  lista: { paddingBottom: 40 },
+  colunas: { paddingHorizontal: 20, justifyContent: 'space-between' },
+  card: {
+    backgroundColor: COR.superficie,
+    width: '48%',
+    marginBottom: 16,
+    borderRadius: 22,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: COR.borda,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+    elevation: 5,
   },
-  nomePedido: {
-    color: '#263445',
-    fontWeight: 'bold',
-    fontSize: 22,
+  cardFoto: { width: '100%', height: 130 },
+  fotoVazia: {
+    backgroundColor: COR.superficie2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 130,
+    width: '100%',
+  },
+  cardTag: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    backgroundColor: 'rgba(11,16,14,0.78)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  cardTagTexto: {
+    color: COR.texto,
+    fontSize: 10,
+    fontWeight: '700',
+    textTransform: 'capitalize',
+  },
+  cardTagTextoInline: {
+    color: COR.secundaria,
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  cardCorpo: { padding: 12 },
+  cardNome: { fontSize: 15, fontWeight: '800', color: COR.texto },
+  cardDesc: { fontSize: 11.5, color: COR.textoSuave, marginTop: 4, lineHeight: 16, minHeight: 32 },
+  cardRodape: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginTop: 10,
   },
-  precoPedido: {
-    color: '#168044',
-    fontWeight: 'bold',
-    fontSize: 20,
-    marginTop: 5,
+  cardPreco: { fontSize: 16, fontWeight: '800', color: COR.primaria },
+  cardMais: {
+    width: 32,
+    height: 32,
+    borderRadius: 11,
+    backgroundColor: COR.primaria,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  formulario: {
-    backgroundColor: '#EEEEEE',
-    padding: 20,
-    borderRadius: 18,
-  },
-  tituloFormulario: {
-    fontSize: 21,
-    color: '#263445',
-    fontWeight: 'bold',
-    marginBottom: 15,
-  },
-  label: {
-    color: '#263445',
-    fontWeight: 'bold',
-    marginBottom: 7,
-    marginTop: 12,
-  },
-  input: {
-    backgroundColor: '#FFFFFF',
+  cardMaisTexto: { color: COR.primariaTexto, fontSize: 20, fontWeight: '800', marginTop: -2 },
+
+  /* vazio */
+  vazio: { alignItems: 'center', marginTop: 40, paddingHorizontal: 30 },
+  emojiGrande: { fontSize: 56, textAlign: 'center', marginBottom: 10 },
+  textoMensagem: { fontSize: 18, fontWeight: '800', color: COR.texto, textAlign: 'center' },
+  textoMenor: { color: COR.textoSuave, fontSize: 13, marginTop: 6, textAlign: 'center' },
+  botaoLimparFiltro: {
+    marginTop: 18,
+    backgroundColor: COR.superficie2,
+    paddingHorizontal: 20,
+    paddingVertical: 11,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#CCCCCC',
-    borderRadius: 10,
-    padding: 13,
-    color: '#222222',
-    fontSize: 14,
+    borderColor: COR.borda,
   },
-  totalBox: {
-    backgroundColor: '#D9EBDD',
+  textoBotaoLimpar: { color: COR.texto, fontWeight: '700', fontSize: 13 },
+
+  /* pedido */
+  paginaPedido: { padding: 20, paddingBottom: 50 },
+  voltar: {
+    backgroundColor: COR.superficie,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
     borderRadius: 12,
-    padding: 15,
+    alignSelf: 'flex-start',
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: COR.borda,
+  },
+  textoVoltar: { color: COR.texto, fontWeight: '700', fontSize: 13 },
+  heroPedido: {
+    backgroundColor: COR.superficie,
+    borderRadius: 26,
+    overflow: 'hidden',
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: COR.borda,
+  },
+  heroFoto: { width: '100%', height: 210 },
+  heroInfo: { padding: 18 },
+  nomePedido: { color: COR.texto, fontWeight: '800', fontSize: 24, marginTop: 4 },
+  descPedido: { color: COR.textoSuave, fontSize: 14, marginTop: 6, lineHeight: 20 },
+  precoPedido: { color: COR.primaria, fontWeight: '800', fontSize: 22, marginTop: 12 },
+
+  formulario: {
+    backgroundColor: COR.superficie,
+    padding: 20,
+    borderRadius: 26,
+    borderWidth: 1,
+    borderColor: COR.borda,
+  },
+  tituloFormulario: { fontSize: 18, color: COR.texto, fontWeight: '800', marginBottom: 6 },
+  label: { color: COR.textoSuave, fontWeight: '700', fontSize: 12, marginTop: 14, marginBottom: 6 },
+  input: {
+    backgroundColor: COR.fundo,
+    borderWidth: 1,
+    borderColor: COR.borda,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    color: COR.texto,
+    fontSize: 15,
+  },
+
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    backgroundColor: COR.fundo,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: COR.borda,
+  },
+  stepperBotao: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
+  stepperSimbolo: { color: COR.primaria, fontSize: 24, fontWeight: '700' },
+  stepperValor: {
+    color: COR.texto,
+    fontSize: 17,
+    fontWeight: '800',
+    minWidth: 44,
+    textAlign: 'center',
+  },
+
+  totalBox: {
+    backgroundColor: 'rgba(34,197,94,0.12)',
+    borderRadius: 16,
+    padding: 16,
     marginVertical: 20,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(34,197,94,0.4)',
   },
-  textoTotal: {
-    color: '#263445',
-    fontWeight: 'bold',
-    fontSize: 16,
-  },
-  valorTotal: {
-    color: '#168044',
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
+  textoTotal: { color: COR.secundaria, fontWeight: '700', fontSize: 14 },
+  valorTotal: { color: COR.texto, fontSize: 22, fontWeight: '800' },
   botaoConfirmar: {
-    backgroundColor: '#168044',
-    padding: 16,
-    borderRadius: 12,
+    backgroundColor: COR.primaria,
+    paddingVertical: 16,
+    borderRadius: 16,
     alignItems: 'center',
+    shadowColor: COR.primaria,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    elevation: 6,
   },
-  textoConfirmar: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
+  textoConfirmar: { color: COR.primariaTexto, fontSize: 16, fontWeight: '800' },
 });
