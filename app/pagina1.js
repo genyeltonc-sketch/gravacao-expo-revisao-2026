@@ -1,4 +1,3 @@
-/* ===== app/Pagina1.js  —  Cardápio (menu principal) ===== */
 import {
   Alert,
   StyleSheet,
@@ -558,4 +557,4 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   textoConfirmar: { color: COR.primariaTexto, fontSize: 16, fontWeight: '800' },
-});
+}); 
