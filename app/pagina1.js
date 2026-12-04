@@ -143,7 +143,7 @@ export default function Pagina1() {
         </View>
 
         <View style={styles.formulario}>
-          <Text style={styles.tituloFormulario}>Informações de entrega</Text>
+          <Text style={styles.tituloFormulario}>INFORMAÇOES DE ENTREGA</Text>
 
           <Text style={styles.label}>Nome completo</Text>
           <TextInput
